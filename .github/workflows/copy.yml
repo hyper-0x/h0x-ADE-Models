@@ -19,10 +19,10 @@ jobs:
           set -euo pipefail
           [[ $TAG =~ ^speech-[0-9]+$ ]]
           mkdir out
-          while IFS=$'\t' read -r id revision size sha; do
-            file="$id-Q8_0.gguf"
+          while IFS=$'\t' read -r repo path revision size sha; do
+            file="${path##*/}"
             curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "out/$file" \
-              "https://huggingface.co/handy-computer/$id-gguf/resolve/$revision/$file"
+              "https://huggingface.co/$repo/resolve/$revision/$path"
             [ "$(stat -c %s "out/$file")" = "$size" ]
             echo "$sha  $file" >> out/SHA256SUMS
           done < models.tsv
