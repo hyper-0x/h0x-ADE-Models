@@ -1,0 +1,31 @@
+name: copy models
+# Fetches every model in models.tsv from its pinned revision, checks size and sha256,
+# and only then puts all of them on one release. A release that exists is never changed.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release to create, such as speech-1", required: true }
+permissions: { contents: write }
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ $TAG =~ ^speech-[0-9]+$ ]]
+          mkdir out
+          while IFS=$'\t' read -r id revision size sha; do
+            file="$id-Q8_0.gguf"
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "out/$file" \
+              "https://huggingface.co/handy-computer/$id-gguf/resolve/$revision/$file"
+            [ "$(stat -c %s "out/$file")" = "$size" ]
+            echo "$sha  $file" >> out/SHA256SUMS
+          done < models.tsv
+          (cd out && sha256sum --check --strict SHA256SUMS)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Speech models ($TAG)" --notes "Unchanged copies from the revisions in models.tsv, checked by size and SHA-256. Licenses and credits: see the README." out/*
